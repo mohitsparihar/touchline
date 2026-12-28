@@ -1,0 +1,13 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { B } from '../src/sim/const.js'; import { make, I, open, put, give } from './util.js'; import { frameOf, newFrame, pack, unpack } from '../src/net/frame.js';
+/** Three teammates in one line at 10, 22 and 36 m. Holds a button for some steps and says who it was for, and how hard. */
+function hold(bit, steps, o = {}) {
+  const m = open(make({ people: [{ id: 1, side: 0, aim: 2, ...o }] })); m.step(new Map()); const h = m.people.get(1), p = m.p[h.idx], L = m.team(0).filter((q) => q.slot && q !== p); for (const q of m.p) if (q !== p && q.slot) put(q, q.side ? 45 : -48, -31); put(p, -15, 0, 0); put(L[0], -5, 0.6); put(L[1], 7, -0.6); put(L[2], 21, 0.8); if (bit === B.SHOOT) put(p, 32, 4, 0); give(m, p); m.rules = 1;
+  const go = new Map([[1, I(0, 1)]]); m.step(go); let hit = null, last = null, marked = -1; const K = m.kicked.bind(m); m.kicked = (a, q, t) => { if (!hit) hit = { to: q ? L.indexOf(q) : -1, t, v: Math.hypot(m.ball.vx, m.ball.vz), up: m.ball.vy }; K(a, q, t); };
+  go.set(1, I(bit, 1)); for (let i = 0; i < steps; i++) { m.step(go); const f = unpack(pack(frameOf(m, newFrame()))); if (f.ch[1] > 0) { last = f; marked = f.aimTo[1]; } } go.set(1, I(0, 1)); m.events.length = 0; for (let i = 0; i < 40 && !hit; i++) m.step(go); return { ...hit, bar: last?.ch[1], kind: last?.aimKind[1], marked: marked < 0 ? -1 : L.indexOf(m.p[marked]), ev: m.events.find((e) => e.e === 'kick') };
+}
+test('a longer press on Pass finds the further teammate', () => { assert.equal(hold(B.PASS, 4).to, 0); assert.equal(hold(B.PASS, 21).to, 1); assert.equal(hold(B.PASS, 42).to, 2); });
+test('Long goes over the near man, and further with more power', () => { const a = hold(B.LONG, 5), b = hold(B.LONG, 30); assert.equal(a.to, 1); assert.equal(b.to, 2); assert.ok(a.up > 4 && b.up > 4); });
+test('Shoot gets harder with power', () => { const a = hold(B.SHOOT, 4), b = hold(B.SHOOT, 45); assert.ok(b.v > a.v + 3, `${a.v} ${b.v}`); });
+test('the meter shows from the first instant, with the kind of kick and who it is for', () => { for (const [bit, kind] of [[B.PASS, 'pass'], [B.LONG, 'long'], [B.THROUGH, 'through'], [B.SHOOT, 'shoot']]) { const r = hold(bit, 2); assert.ok(r.bar > 0, kind); assert.equal(r.kind, kind); assert.ok(r.ev.w > 0 && r.ev.w < 0.2, `${kind} ${r.ev.w}`); } for (const n of [4, 21, 42]) { const r = hold(B.PASS, n); assert.equal(r.marked, r.to, `after ${n} steps`); } });
+test('without aim help, power is the distance', () => { const m = (n) => hold(B.PASS, n, { aim: 0 }); assert.ok(m(40).v > m(4).v + 3); assert.equal(m(4).to >= -1, true); });

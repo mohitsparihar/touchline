@@ -6,6 +6,8 @@ import { Players, SCALE } from './players.js';
 import { HL, HW, GOAL_W, GOAL_H, BALL_R, clamp } from '../sim/const.js';
 import { kitsFor } from '../sim/teams.js';
 export const SEAT = ['#ffc52e', '#ffc52e', '#e2452b', '#37b6c4', '#c77dff', '#7ddf64', '#ff8fb3', '#f1f4e6', '#ff9f43', '#5d8bff', '#b8e05a'];
+/** Green when soft, red when full. */
+export const meterColour = (v) => (v < 0.34 ? '#35b34a' : v < 0.6 ? '#ffc52e' : v < 0.82 ? '#f2792b' : '#d92318');
 const PAPER = [0xe2452b, 0xffc52e, 0x2b8c96, 0xf1f4e6, 0x23204a];
 export class View {
   constructor(canvas, save) {
@@ -32,6 +34,7 @@ export class View {
     const flat = (geo, o = 1) => { const m = new THREE.Mesh(geo.rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: o, depthWrite: false })); m.visible = false; m.renderOrder = 2; this.scene.add(m); return m; };
     this.rings = SEAT.map((c) => { const r = flat(new THREE.RingGeometry(0.62, 0.82, 26)); r.material.color.set(c); return r; }); this.tips = SEAT.map((c) => { const m = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.42, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: c })); m.visible = false; this.scene.add(m); return m; });
     this.spot = flat(new THREE.RingGeometry(0.7, 1.05, 30)); this.spot.material.color.set(0xffc52e); this.spot2 = flat(new THREE.CircleGeometry(0.22, 16)); this.spot2.material.color.set(0xe2452b);
+    this.mate = flat(new THREE.RingGeometry(0.72, 1.02, 30)); this.mateTip = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.46, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial()); this.mateTip.visible = false; this.scene.add(this.mateTip);
     this.landing = flat(new THREE.RingGeometry(0.35, 0.5, 20), 0.8); this.landing.material.color.set(0xf1f4e6);
     const tg = new THREE.Group(), a = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.36, 28), new THREE.MeshBasicMaterial({ color: 0xffc52e, side: THREE.DoubleSide, depthTest: false })), b = new THREE.Mesh(new THREE.CircleGeometry(0.1, 16), new THREE.MeshBasicMaterial({ color: 0xe2452b, side: THREE.DoubleSide, depthTest: false })); tg.add(a, b); tg.rotation.y = Math.PI / 2; tg.visible = false; tg.renderOrder = 5; this.scene.add(tg); this.target = tg;
     const l = new THREE.Mesh(new THREE.PlaneGeometry(0.28, HW * 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xe2452b, transparent: true, opacity: 0.8 })); l.position.y = 0.03; l.visible = false; this.scene.add(l); this.offLine = l; this.offT = 0;
@@ -76,6 +79,7 @@ export class View {
   }
   marks(f, me, mine, dt) {
     const S = f.set; for (let s = 0; s < 11; s++) { const i = s ? f.ctl[s] : -1, on = i >= 0 && !f.p[i].off && f.phase !== 'full' && f.phase !== 'goal'; this.rings[s].visible = on; this.tips[s].visible = on && s === me && !S.behind; if (!on) continue; const p = f.p[i], r = this.rings[s]; r.position.set(p.x, 0.03, p.z); r.scale.setScalar(s === me ? 1.12 + (f.p[i].call ? 0.35 * Math.abs(Math.sin(performance.now() * 0.012)) : 0) : 0.85); if (s === me) { const t = this.tips[s]; t.position.set(p.x, p.y + 3.2 + Math.sin(performance.now() * 0.006) * 0.08, p.z); t.rotation.y = performance.now() * 0.003; } }
+    const to = f.ch[me] > 0 && (f.phase === 'play' || f.phase === 'set') ? f.aimTo[me] : -1, on = to >= 0 && !f.p[to].off; this.mate.visible = this.mateTip.visible = on; if (on) { const p = f.p[to], c = meterColour(f.ch[me]); this.mate.material.color.set(c); this.mateTip.material.color.set(c); this.mate.position.set(p.x, 0.04, p.z); this.mate.scale.setScalar(1 + 0.08 * Math.sin(performance.now() * 0.02)); this.mateTip.position.set(p.x, p.y + 3.1, p.z); }
     const taker = S.who === me && me > 0 && f.phase === 'set'; this.spot.visible = this.spot2.visible = taker && S.type === 'corner'; if (this.spot.visible) { this.spot.position.set(S.ax, 0.035, S.az); this.spot2.position.set(S.ax, 0.036, S.az); }
     this.target.visible = taker && S.behind; if (this.target.visible) this.target.position.set(S.x > 0 || f.shoot ? HL - 0.1 : -HL + 0.1, S.ay, S.az);
     this.offT -= dt; this.offLine.visible = this.offT > 0; const hi = f.phase === 'play' && f.ball.y > 2.2 && f.own < 0; this.landing.visible = hi; if (hi) this.landing.position.set(f.ball.x, 0.03, f.ball.z);

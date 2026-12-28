@@ -13,7 +13,7 @@ function tidy(o) {
 }
 export class NetGame {
   /** link: {send(string), close()}. Feed arrivals to receive(). on: callbacks by message type. */
-  constructor(link, on, clock = () => performance.now()) { this.link = link; this.on = on; this.now = clock; this.seat = 0; this.lobby = null; this.frames = []; this.out = newFrame(); this.pend = []; this.q = 0; this.evq = []; this.offset = null; this.delay = 70; this.jit = 8; this.me = null; this.w = 0; this.bw = 0; this.err = { x: 0, z: 0 }; this.ping = 0; this.last = clock(); this.clubs = null; this.names = {}; this.pool = []; this.tails = new Map(); }
+  constructor(link, on, clock = () => performance.now()) { this.link = link; this.on = on; this.now = clock; this.seat = 0; this.lobby = null; this.frames = []; this.out = newFrame(); this.pend = []; this.q = 0; this.evq = []; this.offset = null; this.delay = 70; this.jit = 8; this.me = null; this.w = 0; this.bw = 0; this.err = { x: 0, z: 0 }; this.ping = 0; this.last = clock(); this.clubs = null; this.names = {}; this.pool = []; this.tails = new Map(); this.liveWas = -1; this.carry = { x: 0, z: 0 }; }
   hello(name, aim, key, extra = {}) { this.tell({ t: 'hello', v: PROTO, name, aim, key, ...extra }); }
   tell(o) { this.link.send(JSON.stringify(o)); }
   receive(d) {
@@ -42,10 +42,11 @@ export class NetGame {
     const L = this.frames; if (!L.length) return null; const n = (this.now() - this.offset - this.delay) / 1000 * 60; let k = L.length - 1; while (k > 0 && L[k - 1].n > n) k--; const b = L[k], a = L[Math.max(0, k - 1)], t = b.n > a.n ? Math.max(0, Math.min(1.3, (n - a.n) / (b.n - a.n))) : 1;
     const f = lerpFrame(a, b, t, this.out), new_ = L[L.length - 1], i = f.ctl[this.seat]; this.events = []; while (this.evq.length && this.evq[0][0] <= n) this.events.push(this.evq.shift()[1]);
     let live = -1; const m = this.me, ok = m && m.i === i && this.free(new_, i) && f.phase === 'play'; this.w += ((ok ? 1 : 0) - this.w) * Math.min(1, dt * 7); const e = Math.exp(-9 * dt); this.err.x *= e; this.err.z *= e;
-    if (m && m.i === i && this.w > 0.01) { const p = f.p[i], ox = (m.x + this.err.x - p.x) * this.w, oz = (m.z + this.err.z - p.z) * this.w, own = f.own === i; this.bw += ((own ? 1 : 0) - this.bw) * Math.min(1, dt * (own ? 9 : 14)); if (hyp(ox, oz) < 9) { this.tails.set(i, { x: ox, z: oz }); live = i; p.x += ox; p.z += oz; if (m.act === p.act && !m.act) { p.f = m.f; p.vx = m.vx; p.vz = m.vz; } f.ball.x += ox * this.bw; f.ball.z += oz * this.bw; } } else this.bw = 0;
+    if (m && m.i === i && this.w > 0.01) { const p = f.p[i]; if (this.liveWas !== i) this.carry = this.tails.get(i) || { x: 0, z: 0 }; const c = this.carry, ck = Math.exp(-8 * dt); c.x *= ck; c.z *= ck; // back to someone I had only just let go of
+      const ox = (m.x + this.err.x - p.x) * this.w + c.x, oz = (m.z + this.err.z - p.z) * this.w + c.z, own = f.own === i; this.bw += ((own ? 1 : 0) - this.bw) * Math.min(1, dt * (own ? 9 : 14)); if (hyp(ox, oz) < 9) { this.tails.set(i, { x: ox, z: oz }); live = i; p.x += ox; p.z += oz; if (m.act === p.act && !m.act) { p.f = m.f; p.vx = m.vx; p.vz = m.vz; } f.ball.x += ox * this.bw; f.ball.z += oz * this.bw; } } else this.bw = 0;
     // Footballers I have just let go of: their head start fades instead of vanishing.
     for (const [j, T] of this.tails) { if (j === live) continue; const k = Math.exp(-8 * dt); T.x *= k; T.z *= k; f.p[j].x += T.x; f.p[j].z += T.z; if (hyp(T.x, T.z) < 0.02 || f.phase !== 'play') this.tails.delete(j); }
-    return f;
+    this.liveWas = live; return f;
   }
   get silent() { return this.now() - this.last; }
   close() { try { this.link.close(); } catch { /* already gone */ } }

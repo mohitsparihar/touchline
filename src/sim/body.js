@@ -54,18 +54,16 @@ export function dribble(m, p, dt) {
 }
 
 const nearestOpp = (m, p) => { let d = 99; for (const q of m.p) if (q.side !== p.side && !q.off) d = Math.min(d, hyp(q.x - p.x, q.z - p.z)); return d; };
-/** Which teammate is meant, from the stick direction and how long the button was held. */
-export function chooseMate(m, p, dx, dz, type, pow, aim) {
-  const a = Math.atan2(dz, dx), pref = type === 'long' ? 24 + pow * 30 : type === 'through' ? 13 + pow * 22 : 7 + pow * 26, d = m.dir(p.side);
-  let best = null, bc = aim === 2 ? 1.5 : 0.75;
+/** How far a kick is meant to go, in metres, from how full the meter is. Each kind has its own range. */
+export const reachOf = (type, pow) => (type === 'long' ? 20 + pow * 36 : type === 'through' ? 12 + pow * 26 : 8 + pow * 34);
+/** Which teammate is meant. There is always one: direction first, then power picks the near man or the far one. */
+export function chooseMate(m, p, dx, dz, type, pow, aim, reach = 70) {
+  const a = Math.atan2(dz, dx), pref = reachOf(type, pow); let best = null, bc = 1e9;
   for (const q of m.team(p.side)) {
-    if (q === p || q.off || (q.slot === 0 && Math.abs(wrap(Math.atan2(q.z - p.z, q.x - p.x) - a)) > 0.35)) continue;
-    const L = hyp(q.x - p.x, q.z - p.z); if (L < 2.5 || L > 62) continue;
-    const an = Math.abs(wrap(Math.atan2(q.z - p.z, q.x - p.x) - a)); if (an > (aim === 2 ? 1.05 : 0.6)) continue;
-    let c = an * 1.15 + Math.abs(L - pref) * (L < pref ? 0.022 : 0.028) + (type === 'pass' ? lane(m, p, q.x, q.z) * 0.22 : 0);
-    if (aim === 2 && m.rules === 0 && m.offsideAt(q)) c += 0.35;
-    if (q.call > 0) c -= 0.4;
-    if (type === 'through' && (q.x - p.x) * d < -4) c += 0.4;
+    if (q === p || q.off) continue; const L = hyp(q.x - p.x, q.z - p.z), an = Math.abs(wrap(Math.atan2(q.z - p.z, q.x - p.x) - a)); if (L < 1.5) continue;
+    let c = an * 3 + Math.abs(L - pref) * 0.035 + Math.max(0, L - 38) * 0.03 + (L < 4 ? 0.5 : 0) + (L > reach ? 2 + (L - reach) * 0.1 : 0);
+    if (!q.slot && an > 0.3) c += 1.5; // the keeper only when you clearly point at him
+    if (type === 'pass') c += Math.min(1, lane(m, p, q.x, q.z)) * 0.12; if (aim === 2 && m.rules === 0 && m.offsideAt(q)) c += 0.15; if (q.call > 0) c -= 0.35;
     if (c < bc) { bc = c; best = q; }
   }
   return best;
@@ -102,10 +100,10 @@ export function kick(m, p, k) {
     out = solveShot(b, d * HL, gy, gz, sp, curl); out.vy += m.rnd.gauss() * sig * sp * 0.55; sig *= 0.9 + L * 0.006;
     m.stats.shots[p.side]++; m.shot = { side: p.side, i: p.i, t: 0 };
   } else {
-    if (k.aim > 0 || k.mate) mate = k.mate || chooseMate(m, p, dx, dz, type, k.pow, k.aim);
     const reach = thrown ? 11 + p.st.strength * 0.12 + (m.held ? 14 : 0) : 60;
+    if (k.aim > 0 || k.mate) mate = k.mate || chooseMate(m, p, dx, dz, type, k.pow, k.aim, reach);
     if (k.tx !== undefined) { tx = k.tx; tz = k.tz; }
-    else if (!mate) { const L = Math.min(reach, type === 'long' ? 22 + k.pow * 32 : 9 + k.pow * 28); tx = p.x + dx * L; tz = p.z + dz * L; }
+    else if (!mate) { const L = Math.min(reach, reachOf(type, k.pow)); tx = p.x + dx * L; tz = p.z + dz * L; }
     else {
       tx = mate.x; tz = mate.z;
       const T = (x, z) => { const L = hyp(x - b.x, z - b.z); return type === 'long' || thrown ? 0.6 + L * 0.043 : groundTime(solveGround(L, 7, wet), L, wet); };
@@ -117,14 +115,14 @@ export function kick(m, p, k) {
     }
     let L = hyp(tx - b.x, tz - b.z); if (L > reach) { tx = b.x + (tx - b.x) * reach / L; tz = b.z + (tz - b.z) * reach / L; L = reach; }
     if (type === 'long' || thrown || head) { out = solveLoft(b, tx, tz, thrown ? (L > 14 ? 0.6 : 0.25) : head ? 0.35 : L < 16 ? 0.82 : 0.62 - Math.max(0, L - 30) * 0.003); sig *= 1.15; }
-    else { const v = Math.min(27, solveGround(L, type === 'through' ? 4.6 : 7.4 + k.pow * 2.5, wet)), a = Math.atan2(tz - b.z, tx - b.x); out = { vx: Math.cos(a) * v, vy: 0, vz: Math.sin(a) * v, spin: 0, t: groundTime(v, L, wet) }; }
+    else { const v = Math.min(27, solveGround(L, type === 'through' ? 4.6 : 6.6 + k.pow * 4.5, wet)), a = Math.atan2(tz - b.z, tx - b.x); out = { vx: Math.cos(a) * v, vy: 0, vz: Math.sin(a) * v, spin: 0, t: groundTime(v, L, wet) }; }
   }
   const wrong = Math.abs(wrap(Math.atan2(out.vz, out.vx) - p.f)) / Math.PI, a = m.rnd.gauss() * sig * (1 + wrong * 0.7), c = Math.cos(a), s = Math.sin(a), g = 1 + m.rnd.gauss() * sig * 0.5;
   b.vx = (out.vx * c - out.vz * s) * g; b.vz = (out.vx * s + out.vz * c) * g; b.vy = Math.max(0, out.vy * g); b.spin = out.spin || 0;
   p.f = Math.atan2(b.vz, b.vx); p.cd = 0.38; p.kick = null; m.owner = -1; m.held = false;
   start(p, thrown ? A.THROW : head ? A.HEAD : A.KICK, type === 'shoot' ? 1 : 0);
   b.to = mate ? mate.i : -1; b.toT = 0; b.tx = tx; b.tz = tz; b.kt = 0;
-  m.say({ e: thrown ? 'throw' : 'kick', v: hyp(b.vx, b.vy, b.vz), i: p.i, s: type === 'shoot' ? 1 : 0, k: type });
+  m.say({ e: thrown ? 'throw' : 'kick', v: hyp(b.vx, b.vy, b.vz), i: p.i, s: type === 'shoot' ? 1 : 0, k: k.type, w: k.pow });
   m.kicked(p, mate, type);
   return mate;
 }

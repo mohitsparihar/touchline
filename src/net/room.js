@@ -2,7 +2,7 @@
 import { Match } from '../sim/match.js';
 import { CLUBS, FORMATIONS } from '../sim/teams.js';
 import { frameOf, newFrame, pack } from './frame.js';
-export const PROTO = 1, SEATS = 10, PAUSE = 30, HALF = 20;
+export const PROTO = 2, SEATS = 10, PAUSE = 30, HALF = 20;
 const AD = 'Happy Lucky Speedy Sunny Clever Mighty Jolly Breezy Cosmic Turbo Sneaky Golden'.split(' '), NO = 'Mango Tiger Parrot Yak Otter Gecko Samosa Rocket Panda Kite Falcon Mongoose'.split(' ');
 export const randomName = (r = Math.random) => { for (;;) { const n = AD[Math.floor(r() * AD.length)] + NO[Math.floor(r() * NO.length)]; if (n.length <= 12) return n; } };
 const BAD = /fuck|shit|cunt|bitch|nigg|fagg|rape|dick|cock|pussy|whore|slut|porn|penis|vagina|nazi|hitler|bastard|chut|bhos|madar|behen ?ch|gaand|lund|randi|harami|asshole|sex/;
