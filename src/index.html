@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Touchline</title><link rel="stylesheet" href="game.css"></head>
+<body data-screen="home" data-input="touch">
+<canvas id="view"></canvas>
+<main id="menu"></main>
+<section id="hud">
+  <div id="score"><i class="kit" id="k0"></i><b id="n0"></b><strong id="s0">0</strong><span id="clock">0</span><strong id="s1">0</strong><b id="n1"></b><i class="kit" id="k1"></i></div>
+  <button id="pause" aria-label="Pause"><i></i><i></i></button><div id="net" hidden></div><div id="pens" hidden></div>
+  <div id="msg"></div><div id="tip"></div><div id="tasks" hidden></div><div id="tags"></div><div id="power"><i></i></div><canvas id="radar" width="260" height="168"></canvas>
+  <div id="stickzone"><div id="stick"><i></i></div></div>
+  <div id="pads"><button data-b="THROUGH" class="c"><span></span></button><button data-b="LONG" class="d"><span></span></button><button data-b="SHOOT" class="b"><span></span></button><button data-b="PASS" class="a"><span></span></button><button data-b="SPRINT" class="s"><span>Sprint</span></button><button data-b="SKILL" class="k"><span>Skill</span></button></div>
+  <button id="skip" hidden>Tap to skip</button>
+</section>
+<section id="sheet"><div id="card" role="dialog" aria-modal="true"></div></section>
+<div id="toast" role="status"></div>
+<script src="game.js"></script></body></html>

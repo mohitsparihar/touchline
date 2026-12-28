@@ -1,0 +1,6 @@
+// Joins a Wi-Fi game as a pretend friend: node test/lanfriend.mjs [address] [seconds]
+import WebSocket from 'ws'; import { NetGame } from '../src/net/client.js';
+const [ip = 'localhost', secs = 20] = process.argv.slice(2), ws = new WebSocket(`ws://${ip}:47474`); ws.binaryType = 'arraybuffer'; const log = (k) => (o) => console.log(k, JSON.stringify(o).slice(0, 220));
+const g = new NetGame({ send: (s) => ws.readyState === 1 && ws.send(s), close: () => ws.close() }, { welcome: log('welcome'), lobby: log('lobby'), begin: log('begin'), note: log('note'), err: log('err'), pause: log('pause') });
+ws.on('open', () => g.hello('Test Friend', 2, 'k1')); ws.on('message', (d, b) => g.receive(b ? d : d.toString())); ws.on('error', (e) => console.log('error', e.message)); ws.on('close', () => { console.log('closed'); process.exit(); });
+let n = 0, k = 0; setInterval(() => { k++; if (!g.clubs) return; g.input({ mx: Math.sin(k / 60), mz: Math.cos(k / 45), b: k % 80 < 10 ? 1 : 16, sx: 0, sz: 0 }); if (g.frame(1 / 60)) n++; }, 16); setInterval(() => g.frames.length && console.log('step', g.frames.at(-1).n, 'clock', g.frames.at(-1).clock.toFixed(1), 'phase', g.frames.at(-1).phase, 'ping', g.ping.toFixed(0), 'delay', g.delay.toFixed(0)), 3000); setTimeout(() => ws.close(), secs * 1000);

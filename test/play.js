@@ -1,0 +1,3 @@
+import { make } from './util.js';
+/** Plays n CPU matches and adds up points, goals and any that got stuck. */
+export const play = (levels, n, o = {}) => { const r = { pts: [0, 0], goals: 0, stuck: 0 }; for (let s = 1; s <= n; s++) { const m = make({ levels, seed: s * 3, clubs: [4, 4], ...o }); let lx = 0, lz = 0, st = 0, c = 0; while (!m.over && c++ < 60 * 900) { m.step(); m.events.length = 0; if (Math.hypot(m.ball.x - lx, m.ball.z - lz) > 1 || m.phase === 'half') { lx = m.ball.x; lz = m.ball.z; st = 0; } else if (++st > 1200) { r.stuck++; break; } } if (!m.over) r.stuck++; r.goals += m.score[0] + m.score[1]; const w = m.winner; if (w < 0) { r.pts[0]++; r.pts[1]++; } else r.pts[w] += 3; } return r; };
