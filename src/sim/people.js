@@ -71,10 +71,16 @@ export function person(m, h, dt) {
   }
   if (down & (B.PASS | B.SWITCH)) return swap();
   if (down & B.SHOOT) tackle(m, p); if (down & B.LONG) slide(m, p, mx, mz);
-  if (now & B.THROUGH) { p.brace = true; p.sprint = false; p.wx *= 0.72; p.wz *= 0.72; p.face = Math.atan2(b.z - p.z, b.x - p.x); }
+  if (now & B.SKILL || sk) m.help[p.side] = 0.3;
+  if (now & B.THROUGH) { p.brace = true; if (own) contain(m, p, own, mx, mz, mag); else { p.sprint = false; p.wx *= 0.72; p.wz *= 0.72; } p.face = Math.atan2(b.z - p.z, b.x - p.x); }
   if (!own && m.chase[p.side] === p.i) meet(p, mx, mz, mag, h.aim);
   // Full help: when the ball leaves your man far behind and you are not steering, move you to someone useful.
   if (h.aim === 2 && h.auto <= 0 && hyp(b.x - p.x, b.z - p.z) > 20 && p.eta > 1.6 && mag < 0.25) { h.auto = 1.2; const i = bestFree(m, h); if (i >= 0) assign(m, h, i); }
+}
+/** Shadow the carrier: stay two metres goal-side of him. The stick leans you to one side or in closer. */
+function contain(m, p, own, mx, mz, mag) {
+  const gx = -m.dir(p.side) * HL - own.x, gz = -own.z, L = hyp(gx, gz) || 1, k = mag > 0.3 ? 1.2 : 0, tx = own.x + own.vx * 0.22 + gx / L * 2.1 + mx * k, tz = own.z + own.vz * 0.22 + gz / L * 2.1 + mz * k, dx = tx - p.x, dz = tz - p.z, d = hyp(dx, dz), s = Math.min(1, d / 1.1);
+  p.wx = d > 0.15 ? dx / d * s : 0; p.wz = d > 0.15 ? dz / d * s : 0; p.sprint = d > 2.5;
 }
 /** A pass is coming to you. The stick is usually still pushed the way you passed, which is away from the ball, so he comes to meet it until you push somewhere new. */
 function receive(h, p, mx, mz, mag) {

@@ -7,7 +7,7 @@ An 11-a-side football game for Android in a printed-poster style. Play the CPU a
 - `npm run apk`: builds `dist/Touchline.apk` (needs the Android SDK and Java)
 - `npm run server`: the internet server on its own (`PORT` sets the port)
 
-**Keys in a browser:** WASD or arrows to run, J pass or switch, K shoot or tackle, L through ball or hold off, I long pass or slide, Shift sprint, Space skill, Q switch, P or Esc pause. Change any of them in Settings, Keyboard.
+**Keys in a browser:** WASD or arrows to run, J pass or switch, K shoot or tackle, L through ball or contain, I long pass or slide, Shift sprint, Space skill (or call a teammate to press when defending), Q switch, P or Esc pause. Change any of them in Settings, Keyboard.
 
 ## Putting internet play online
 1. Run `server/server.mjs` on a host near your players, behind `https`. It needs Node 22 and keeps no data. The `Dockerfile` builds it.

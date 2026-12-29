@@ -8,7 +8,7 @@ npm run --silent build
 rm -rf "$O"; mkdir -p "$O/assets" "$O/classes" "$O/dex"
 cp dist/index.html dist/game.js dist/game.css "$O/assets/"
 "$BT/aapt2" compile --dir android/res -o "$O/res.zip"
-"$BT/aapt2" link -o "$O/base.apk" -I "$JAR" --manifest android/AndroidManifest.xml -A "$O/assets" --min-sdk-version 26 --target-sdk-version 35 --version-code 26 --version-name 1.0 "$O/res.zip"
+"$BT/aapt2" link -o "$O/base.apk" -I "$JAR" --manifest android/AndroidManifest.xml -A "$O/assets" --min-sdk-version 26 --target-sdk-version 35 --version-code 27 --version-name 1.1 "$O/res.zip"
 javac -Xlint:-options -source 11 -target 11 -classpath "$JAR" -d "$O/classes" android/src/com/touchline/game/*.java
 "$BT/d8" --release --min-api 26 --lib "$JAR" --output "$O/dex" $(find "$O/classes" -name '*.class')
 (cd "$O/dex" && zip -q ../base.apk classes.dex)

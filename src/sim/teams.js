@@ -60,10 +60,19 @@ Object.keys(PERKS).forEach((k, i) => { if (CLUBS.some((c) => c.squad.some((p) =>
 export const overall = (p) => Math.round(p.pos === 'GK' ? p.st.keeping : STATS.slice(0, 7).reduce((s, k) => s + p.st[k], 0) / 7 + 5);
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 export const colourGap = (a, b) => { const p = rgb(a), q = rgb(b); return Math.hypot((p[0] - q[0]) * 0.9, (p[1] - q[1]) * 1.2, (p[2] - q[2]) * 0.7); };
-/** [home kit, away kit]: the away side changes when shirts look alike. */
+/** How bright a colour looks, 0 to 1. */
+export const bright = (c) => { const [r, g, b] = rgb(c); return (r * 0.299 + g * 0.587 + b * 0.114) / 255; };
+const LIGHT = 0.7, DARK = 0.36, mixed = (a, b, t) => { const p = rgb(a), q = rgb(b); return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+const shade = (c, light) => { let o = c; for (let t = 0.05; t < 0.9 && (light ? bright(o) < LIGHT : bright(o) > DARK); t += 0.05) o = mixed(c, light ? '#ffffff' : '#1a1838', t); return o; };
+const PAIRS = new Map();
+/** What both sides wear: plain, one colour from neck to sock, always one light side and one dark, so a glance is enough. */
 export function kitsFor(a, b) {
-  const h = CLUBS[a].kit, w = CLUBS[b], g1 = a === b ? 0 : colourGap(h[0], w.kit[0]), g2 = colourGap(h[0], w.away[0]);
-  return [h, g1 >= 110 || g1 >= g2 ? w.kit : w.away];
+  const id = a * 100 + b; if (PAIRS.has(id)) return PAIRS.get(id); let best = null, bc = 1e9;
+  for (const [h, hp] of [[CLUBS[a].kit, 0], [CLUBS[a].away, 0.8]]) for (const [w, wp] of [[CLUBS[b].kit, 0], [CLUBS[b].away, 0.12]]) {
+    const up = bright(h[0]) >= bright(w[0]), x = shade(h[0], up), y = shade(w[0], !up), green = (c) => { const [r, g, l] = rgb(c); return g > r * 1.25 && g > l * 1.25 ? 0.25 : 0; };
+    const cost = hp + wp + (colourGap(h[0], x) + colourGap(w[0], y)) / 200 + green(x) + green(y) + Math.max(0, 170 - colourGap(x, y)) / 100; if (cost < bc) { bc = cost; best = [[x, h[1], up], [y, w[1], !up]]; }
+  }
+  const out = best.map(([c, trim, up]) => [c, Math.abs(bright(trim) - bright(c)) > 0.35 ? trim : up ? '#23204a' : '#f1f4e6', c, c, 'plain']); PAIRS.set(id, out); return out;
 }
 export const KEEPER_KITS = ['#c7e04a', '#e58fb8'];
 /** A sensible opponent: another club with about the same stars. */

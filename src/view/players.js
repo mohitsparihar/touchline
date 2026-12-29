@@ -38,7 +38,7 @@ const joint = (out, parent, x, y, z, rz, rx = 0, ry = 0, sy = 1) => { E.set(rx, 
 const HIDE = M().makeScale(0, 0, 0), ease = (t) => t * t * (3 - 2 * t), sat = (t) => Math.max(0, Math.min(1, t));
 
 export class Players {
-  constructor(scene) { this.scene = scene; this.root = new THREE.Group(); scene.add(this.root); this.st = Array.from({ length: 22 }, () => ({ ph: Math.random() * 6, v: 0, x: 0, z: 0, lean: 0, w: 0 })); this.mat = inkMat(); }
+  constructor(scene) { this.scene = scene; this.root = new THREE.Group(); scene.add(this.root); this.st = Array.from({ length: 22 }, () => ({ ph: Math.random() * 6, v: 0, x: 0, z: 0, lean: 0, w: 0 })); this.mat = inkMat({}, null, true); }
   mesh(geo, n, mat = this.mat) { const m = new THREE.InstancedMesh(geo, mat, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; for (let i = 0; i < n; i++) m.setMatrixAt(i, HIDE); this.root.add(m); return m; }
   dress(clubs, kits) {
     for (const q of this.nums || []) { q.material.map.dispose(); q.material.dispose(); }
@@ -49,7 +49,7 @@ export class Players {
     this.nums = kits.map((k, s) => { const g = new THREE.PlaneGeometry(0.3, 0.3); const off = new THREE.InstancedBufferAttribute(new Float32Array(22), 2); g.setAttribute('off', off); const m = new THREE.MeshBasicMaterial({ map: numberSheet(k[1], k[0]), alphaTest: 0.4, transparent: false }); m.onBeforeCompile = (sh) => { sh.vertexShader = 'attribute vec2 off;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = vec2((uv.x + off.x) / 5.0, 1.0 - (1.0 - uv.y + off.y) / 4.0);'); }; const q = this.mesh(g, 11, m); q.castShadow = false; q.off = off; void s; return q; });
   }
   skin(i, rid) { // identity changes only at substitutions
-    const s = i < 11 ? 0 : 1, sq = CLUBS[this.clubs[s]].squad[rid], k = this.kits[s], gk = i % 11 === 0, sk = col(SKIN[sq.look.skin]), body = col(gk ? KEEPER_KITS[s] : k[0]), sh = col(gk ? 0x23204a : k[2]), so = col(gk ? KEEPER_KITS[s] : k[3]), boot = col([0x23204a, 0xf1f4e6, 0xe2452b, 0xffc52e][(rid + s) % 4]);
+    const s = i < 11 ? 0 : 1, sq = CLUBS[this.clubs[s]].squad[rid], k = this.kits[s], gk = i % 11 === 0, sk = col(SKIN[sq.look.skin]), body = col(gk ? KEEPER_KITS[s] : k[0]), sh = col(gk ? 0x23204a : k[2]), so = col(gk ? KEEPER_KITS[s] : k[3]), boot = col(0x23204a);
     for (const a of [i * 2, i * 2 + 1]) { this.g.thigh.setColorAt(a, sk); this.g.shorts.setColorAt(a, sh); this.g.shin.setColorAt(a, so); this.g.boot.setColorAt(a, boot); this.g.sleeve.setColorAt(a, gk ? body : col(k[4] === 'halves' && a % 2 === 0 ? k[1] : k[0])); this.g.upper.setColorAt(a, gk ? body : sk); this.g.fore.setColorAt(a, gk ? body : sk); }
     this.g.head.setColorAt(i, sk); this.hips.setColorAt(i, sh); if (gk) this.gkTorso.setColorAt(s, body); this.hair.forEach((h, j) => { h.setColorAt(i, col(HAIR[sq.look.tone])); if (j !== sq.look.hair) h.setMatrixAt(i, HIDE); });
     const n = sq.num; this.nums[s].off.setXY(i % 11, n % 5, Math.floor(n / 5)); this.nums[s].off.needsUpdate = true; for (const m of [...Object.values(this.g), this.gkTorso, this.hips, ...this.hair]) if (m.instanceColor) m.instanceColor.needsUpdate = true; this.rid[i] = rid; this.st[i].look = sq.look;

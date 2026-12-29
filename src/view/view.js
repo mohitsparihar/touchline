@@ -8,6 +8,7 @@ import { kitsFor } from '../sim/teams.js';
 export const SEAT = ['#ffc52e', '#ffc52e', '#e2452b', '#37b6c4', '#c77dff', '#7ddf64', '#ff8fb3', '#f1f4e6', '#ff9f43', '#5d8bff', '#b8e05a'];
 /** Green when soft, red when full. */
 export const meterColour = (v) => (v < 0.34 ? '#35b34a' : v < 0.6 ? '#ffc52e' : v < 0.82 ? '#f2792b' : '#d92318');
+const BALL = 0.27; // drawn at twice its real size, with an ink outline
 const PAPER = [0xe2452b, 0xffc52e, 0x2b8c96, 0xf1f4e6, 0x23204a];
 export class View {
   constructor(canvas, save) {
@@ -27,12 +28,12 @@ export class View {
   makeBall() {
     const g = new THREE.IcosahedronGeometry(1, 3).toNonIndexed(), a = g.attributes.position, v = new THREE.IcosahedronGeometry(1, 0).attributes.position, P = []; for (let i = 0; i < v.count; i++) { const p = new THREE.Vector3().fromBufferAttribute(v, i).normalize(); if (!P.some((q) => q.distanceTo(p) < 0.1)) P.push(p); }
     const c = [], t = new THREE.Vector3(), w = new THREE.Color(0xffffff), k = new THREE.Color(0x23204a); for (let i = 0; i < a.count; i += 3) { t.set(0, 0, 0); for (let j = 0; j < 3; j++) t.add(this.v.fromBufferAttribute(a, i + j)); t.normalize(); const d = P.some((p) => p.dot(t) > 0.925) ? k : w; for (let j = 0; j < 3; j++) c.push(d.r, d.g, d.b); }
-    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); this.ball = new THREE.Mesh(g, inkMat()); this.ball.scale.setScalar(0.215); this.ball.castShadow = true; this.scene.add(this.ball);
+    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); this.ball = new THREE.Mesh(g, inkMat()); this.ball.scale.setScalar(BALL); this.ball.castShadow = true; this.ball.add(new THREE.Mesh(new THREE.IcosahedronGeometry(1.2, 2), new THREE.MeshBasicMaterial({ color: 0x23204a, side: THREE.BackSide }))); this.scene.add(this.ball);
     const n = 14, T = new THREE.BufferGeometry(); T.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); const idx = []; for (let i = 0; i < n - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); T.setIndex(idx); this.trail = new THREE.Mesh(T, new THREE.MeshBasicMaterial({ color: 0xf1f4e6, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })); this.trail.frustumCulled = false; this.scene.add(this.trail); this.hist = [];
   }
   makeMarks() {
     const flat = (geo, o = 1) => { const m = new THREE.Mesh(geo.rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: o, depthWrite: false })); m.visible = false; m.renderOrder = 2; this.scene.add(m); return m; };
-    this.rings = SEAT.map((c) => { const r = flat(new THREE.RingGeometry(0.62, 0.82, 26)); r.material.color.set(c); return r; }); this.tips = SEAT.map((c) => { const m = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.42, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: c })); m.visible = false; this.scene.add(m); return m; });
+    this.rings = SEAT.map((c) => { const r = flat(new THREE.RingGeometry(0.62, 0.82, 26)); r.material.color.set(c); return r; }); this.tips = SEAT.map((c) => { const m = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.5, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: c })); m.visible = false; this.scene.add(m); return m; });
     this.spot = flat(new THREE.RingGeometry(0.7, 1.05, 30)); this.spot.material.color.set(0xffc52e); this.spot2 = flat(new THREE.CircleGeometry(0.22, 16)); this.spot2.material.color.set(0xe2452b);
     this.mate = flat(new THREE.RingGeometry(0.72, 1.02, 30)); this.mateTip = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.46, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial()); this.mateTip.visible = false; this.scene.add(this.mateTip);
     this.landing = flat(new THREE.RingGeometry(0.35, 0.5, 20), 0.8); this.landing.material.color.set(0xf1f4e6);
@@ -54,7 +55,7 @@ export class View {
     if (!this.ground) return; const b = f.ball, S = f.set, mine = f.ctl[me] ?? -1, D = Math.min(dt, 0.05);
     this.players.update(f, opts.still ? 0 : D);
     // Ball, rolled by how far it moved
-    const dx = b.x - this.lb.x, dz = b.z - this.lb.z, d = Math.hypot(dx, dz); if (d > 0.0005 && d < 3) { this.v.set(dz / d, 0, -dx / d); this.ball.quaternion.premultiply(this.q || (this.q = new THREE.Quaternion()).setFromAxisAngle(this.v, d / 0.19)); this.q.setFromAxisAngle(this.v, d / 0.19); } this.lb.set(b.x, b.y, b.z); this.ball.position.set(b.x, Math.max(0.215, b.y + 0.06 + (f.held || S.type === 'throwin' ? 0.28 * (SCALE - 1) * 4 : 0)), b.z); this.bv = this.bv * 0.8 + (dt > 0 ? d / dt : 0) * 0.2;
+    const dx = b.x - this.lb.x, dz = b.z - this.lb.z, d = Math.hypot(dx, dz); if (d > 0.0005 && d < 3) { this.v.set(dz / d, 0, -dx / d); this.ball.quaternion.premultiply(this.q || (this.q = new THREE.Quaternion()).setFromAxisAngle(this.v, d / BALL)); this.q.setFromAxisAngle(this.v, d / BALL); } this.lb.set(b.x, b.y, b.z); this.ball.position.set(b.x, Math.max(BALL, b.y + 0.06 + (f.held || S.type === 'throwin' ? 0.28 * (SCALE - 1) * 4 : 0)), b.z); this.bv = this.bv * 0.8 + (dt > 0 ? d / dt : 0) * 0.2;
     this.streak(b, f); this.marks(f, me, mine, dt);
     // Camera
     const beh = S.behind && f.phase === 'set' || (this.behT = Math.max(0, (this.behT || 0) - dt)) > 0; if (S.behind && f.phase === 'set') { this.behT = 1.5; this.behX = S.x; this.behZ = S.z; this.behD = f.shoot ? 1 : (S.side ? -1 : 1) * f.dirs; } if (f.phase === 'goal' || (f.phase === 'set' && !S.behind)) this.behT = 0;
@@ -64,8 +65,8 @@ export class View {
     else if (beh) { const h = this.behD, tx = h * HL - this.behX, tz = -this.behZ * 0.75, l = Math.hypot(tx, tz); px = this.behX - tx / l * 10.5; pz = this.behZ - tz / l * 10.5; py = 4.7; lx = this.behX + (h * HL - this.behX) * 0.75; ly = 0.6; lz = this.behZ * 0.12; fov = l < 14 ? 40 : 36; k = 9; }
     else {
       let fx = b.x, fz = b.z; if (mine >= 0 && f.phase === 'play') { const p = f.p[mine]; fx += clamp(p.x - b.x, -12, 12) * 0.22; fz += clamp(p.z - b.z, -9, 9) * 0.22; fx += clamp(p.vx * 0.35, -3, 3); } if (f.phase === 'goal' && opts.hero >= 0) { fx = f.p[opts.hero].x; fz = f.p[opts.hero].z; } if (S.type === 'corner') { fx = S.x * 0.8; fz = S.z * (S.z > 0 ? 0.62 : 0.55); }
-      const z = this.save.zoom, half = Math.tan(0.262) * 32 * z * this.cam.aspect; fx = clamp(fx, -HL - 6 + half * 0.8, HL + 6 - half * 0.8); if (HL + 6 < half * 0.8) fx = 0; fz = clamp(fz, -HW + 7, HW - 9);
-      const close = f.phase === 'goal' ? 0.62 : S.type === 'corner' ? 1.22 : 1; px = fx; py = 17.5 * z * close; pz = fz + 27 * z * close + 1.5; lx = fx; ly = 0.6; lz = fz - 0.8; fov = 30;
+      const z = this.save.zoom, half = Math.tan(0.262) * 35 * z * this.cam.aspect; fx = clamp(fx, -HL - 6 + half * 0.8, HL + 6 - half * 0.8); if (HL + 6 < half * 0.8) fx = 0; fz = clamp(fz, -HW + 7, HW - 9);
+      const close = f.phase === 'goal' ? 0.62 : S.type === 'corner' ? 1.22 : 1; px = fx; py = 20.5 * z * close; pz = fz + 29 * z * close + 1.5; lx = fx; ly = 0.6; lz = fz - 0.8; fov = 30;
     }
     if (this.cut || !this.ready) { this.pos.set(px, py, pz); this.look.set(lx, ly, lz); this.cam.fov = fov; this.cut = false; this.ready = true; } else { const t = 1 - Math.exp(-k * dt); this.pos.lerp(this.v.set(px, py, pz), t); this.look.lerp(this.v.set(lx, ly, lz), t); this.cam.fov += (fov - this.cam.fov) * t; }
     this.shake *= Math.exp(-7 * dt); const s = this.save.shake === false ? 0 : this.shake; this.cam.position.copy(this.pos).add(this.v.set((Math.random() - 0.5) * s, (Math.random() - 0.5) * s, 0)); this.cam.lookAt(this.look); this.cam.updateProjectionMatrix();

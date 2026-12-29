@@ -5,9 +5,10 @@ export const ink = {
   uDot: { value: 5 }, uNight: { value: 0 }, uHead: { value: new THREE.Vector3() }, uHeadDir: { value: new THREE.Vector2(0, 1) }, uLamp: { value: 0 },
 };
 // Copied from Dustline and kept separate, so neither game can break the other. extra adds a vertex step, used by the crowd.
-export function inkMat(opts = {}, extra = null) {
+// soft keeps more of the true colour, for the footballers.
+export function inkMat(opts = {}, extra = null, soft = false) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...opts });
-  if (extra) m.customProgramCacheKey = () => extra.key;
+  if (extra || soft) m.customProgramCacheKey = () => (extra ? extra.key : 'soft');
   m.onBeforeCompile = (sh) => {
     if (extra) { Object.assign(sh.uniforms, extra.uniforms); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + extra.head).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + extra.body); }
     Object.assign(sh.uniforms, ink);
@@ -26,8 +27,8 @@ export function inkMat(opts = {}, extra = null) {
         vec2 r = mat2(0.7071, -0.7071, 0.7071, 0.7071) * gl_FragCoord.xy / uDot;
         vec2 c = fract(r) - 0.5;
         float dotv = length(c) * 1.35;
-        float tone = smoothstep(-0.03, 0.03, lit - mix(0.16, 0.5, dotv));
-        vec3 shade = mix(base * uInk * 2.1, uInk, 0.34);
+        float tone = smoothstep(-0.03, 0.03, lit - mix(${soft ? '-0.02, 0.2' : '0.16, 0.5'}, dotv));
+        vec3 shade = ${soft ? 'mix(base * 0.6, uInk, 0.16)' : 'mix(base * uInk * 2.1, uInk, 0.34)'};
         outgoingLight = mix(shade, base * uTint, tone);
         if (uNight > 0.5) {
           vec2 d = vWP.xz - uHead.xz; float len = length(d); float a = dot(d / max(len, 0.01), uHeadDir);

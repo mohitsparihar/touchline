@@ -19,7 +19,9 @@ export function movePlayer(p, wx, wz, sprint, onBall, dt, slow = 1) {
     const v = topSpeed(p, sprint) * mag * slow * (onBall ? 0.89 + p.st.dribbling * 0.001 : 1), h = hyp(wx, wz);
     tvx = wx / h * v; tvz = wz / h * v;
     acc = (13 + p.st.pace * 0.07) * (p.perk === 'sprint' ? 1.3 : 1) * (onBall ? 0.9 + p.st.dribbling * 0.0015 : 1);
-    if (p.vx * tvx + p.vz * tvz < 0) acc *= 1.5;
+    const sp = hyp(p.vx, p.vz), along = (p.vx * tvx + p.vz * tvz) / (sp * v || 1);
+    if (onBall && sp > 4.5 && along < 0.6) { const k = 0.45 + 0.55 * Math.max(0, along) / 0.6; tvx *= k; tvz *= k; acc *= 1.6; } // plant a foot and turn with the ball
+    if (along < 0) acc *= 1.5;
   }
   if (acc) { const dx = tvx - p.vx, dz = tvz - p.vz, d = hyp(dx, dz), s = acc * dt; if (d <= s) { p.vx = tvx; p.vz = tvz; } else { p.vx += dx / d * s; p.vz += dz / d * s; } }
   p.x = clamp(p.x + p.vx * dt, -HL - 4, HL + 4); p.z = clamp(p.z + p.vz * dt, -HW - 3.5, HW + 3.5);
@@ -40,15 +42,18 @@ export function dribble(m, p, dt) {
   const b = m.ball, dx = b.x - p.x, dz = b.z - p.z, d = hyp(dx, dz);
   p.touch -= dt; p.since += dt;
   if (d > (p.hot > 0 ? 9 : 2.6) || b.y > 2) { if (m.owner === p.i) m.owner = -1; return; }
-  if (d > 1.15 || busy(p) || b.y > 0.7) return;
   const mag = Math.min(1, hyp(p.wx, p.wz)), h = hyp(p.wx, p.wz) || 1, moving = mag > 0.1;
   const fx = moving ? p.wx / h : Math.cos(p.f), fz = moving ? p.wz / h : Math.sin(p.f);
   const bs = hyp(b.vx, b.vz), off = moving && bs > 0.5 ? 1 - (b.vx * fx + b.vz * fz) / bs : 0;
+  // Turning, he drags it back from further away than an ordinary touch, so nobody runs away from his own ball.
+  if (d > (off > 0.15 && p.hot <= 0 ? 2.2 : 1.15) || busy(p) || b.y > 0.7) return;
   if (p.touch > 0 && !(off > 0.08 && p.since > 0.09)) return;
-  const q = p.st.dribbling / 100 + (has(p, 'magnet') ? 0.12 : 0), T = p.fast ? 0.42 - q * 0.08 : 0.24;
-  const v = moving ? topSpeed(p, p.sprint) * mag * 0.93 : 0, lead = p.fast ? 0.95 - q * 0.2 : moving ? 0.55 : 0.42;
-  const e = m.rnd.gauss() * (1.05 - q) * (p.fast ? 0.32 : 0.14);
-  const tx = p.x + (p.vx * 0.35 + fx * v * 0.65) * T + fx * lead - fz * e, tz = p.z + (p.vz * 0.35 + fz * v * 0.65) * T + fz * lead + fx * e;
+  const q = p.st.dribbling / 100 + (has(p, 'magnet') ? 0.12 : 0), T = p.fast ? 0.34 - q * 0.08 : 0.22;
+  const v = moving ? topSpeed(p, p.sprint) * mag * 0.93 : 0, lead = p.fast ? 0.8 - q * 0.2 : moving ? 0.55 : 0.42;
+  const e = m.rnd.gauss() * (1.05 - q) * (p.fast ? 0.2 : 0.12);
+  // How much of his running already goes the new way: while he is still braking, the ball waits for him.
+  const pv = hyp(p.vx, p.vz), al = pv > 1 ? clamp((p.vx * fx + p.vz * fz) / pv, 0, 1) : 1, own = 0.6 - 0.25 * al, go = 0.65 * al;
+  const tx = p.x + (p.vx * own + fx * v * go) * T + fx * lead - fz * e, tz = p.z + (p.vz * own + fz * v * go) * T + fz * lead + fx * e;
   let kx = (tx - b.x) / T, kz = (tz - b.z) / T; const s = hyp(kx, kz); if (s > 0.2) { const g = Math.min(14, s + 0.8 * T) / s; kx *= g; kz *= g; }
   b.vx = kx; b.vz = kz; b.vy = 0; b.spin = 0; p.touch = T; p.since = 0; m.touched(p);
 }

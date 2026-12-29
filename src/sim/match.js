@@ -16,7 +16,7 @@ export class Match {
     this.sideT = [this.p.slice(0, 11), this.p.slice(11)];
     this.ball = Object.assign(newBall(), { to: -1, toT: 0, kt: 0, tx: 0, tz: 0 }); this.owner = -1; this.held = false; this.heldT = 0;
     this.half = 1; this.played = 0; this.score = [0, 0]; this.scorers = []; this.events = []; this.path = predict(this.ball, []); this.pathAge = 0; this.n = 0;
-    this.lines = [0, 0]; this.dline = [-30, -30]; this.chase = [-1, -1]; this.cover = [-1, -1]; this.flag = new Set(); this.flagLine = 0; this.adv = null; this.shot = null; this.last = 0; this.lastI = -1; this.lastKick = { i: -1, side: 0, t: 99 };
+    this.lines = [0, 0]; this.dline = [-30, -30]; this.chase = [-1, -1]; this.cover = [-1, -1]; this.press = [-1, -1]; this.help = [0, 0]; this.sup = [-1, -1]; this.slow = [false, false]; this.ballSide = -1; this.flag = new Set(); this.flagLine = 0; this.adv = null; this.shot = null; this.last = 0; this.lastI = -1; this.lastKick = { i: -1, side: 0, t: 99 };
     this.stats = { shots: [0, 0], on: [0, 0], poss: [0, 0], tackles: [0, 0], saves: [0, 0], fouls: [0, 0], corners: [0, 0], cards: [0, 0] };
     this.rot = [{ set: 0, pen: 0, keep: 0 }, { set: 0, pen: 0, keep: 0 }]; this.changes = [null, null]; this.shoot = null; this.set = null; this.next = null; this.wait = 0; this.over = false; this.kick1 = o.seed & 1;
     this.people = new Map(); (o.people || []).forEach((h) => this.addPerson(h));
@@ -26,6 +26,7 @@ export class Match {
   dir(s) { return this.shoot ? (s === this.shoot.side ? 1 : -1) : (s ? -1 : 1) * (this.half === 2 ? -1 : 1); }
   team(s) { return this.sideT[s]; }
   lv(s) { return LV[this.hasPeople(s) ? 2 : this.levels[s]]; }
+  runs(s) { let n = 0; for (const p of this.team(s)) if (p.runT > 0) n++; return n; }
   hasPeople(s) { for (const h of this.people.values()) if (h.side === s) return true; return false; }
   errOf(p) { return p.who !== null ? [0.85, 0.75, 0.62][this.people.get(p.who)?.aim ?? 2] : this.lv(p.side).err; }
   inBox(s, x, z) { return -this.dir(s) * x > BOX_X && Math.abs(x) < HL + 0.5 && Math.abs(z) < BOX_Z; }
@@ -70,9 +71,12 @@ export class Match {
     this.path = predict(this.ball, this.path, this.wet); this.pathAge = 0; this.etas();
     const h = p.who !== null ? this.people.get(p.who) : null; if (h && !mate && type === 'shoot') h.auto = 1;
     if (h && !mate && type !== 'shoot') { let q = null; for (const t of this.team(p.side)) if (t !== p && !t.off && t.slot && t.who === null && (!q || t.eta < q.eta)) q = t; if (q && q.eta < 4) { this.ball.to = q.i; mate = q; } }
+    // Pass and go: having given it, he sets off for the return.
+    if (mate && p.slot && !was && type !== 'long' && p.x * this.dir(p.side) > -15 && this.runs(p.side) < 2 && this.rnd() < this.lv(p.side).run * 0.45) { p.runT = 1.5; p.runZ = clamp(p.z + Math.sign(p.z - mate.z || 1) * 3, -HW + 3, HW - 3); }
     if (h && mate && mate.who === null && mate.slot) assign(this, h, mate.i); else if (h && !p.slot) { const i = bestFree(this, h); if (i >= 0) assign(this, h, i); }
   }
   gained(p) {
+    if (this.ballSide !== p.side) { this.ballSide = p.side; this.slow[p.side] = this.sides[p.side].style !== 'attack' && this.rnd() < 0.4; } // sometimes a side takes its time
     this.flag.clear(); for (const q of this.team(1 - p.side)) q.runT = 0; if (this.adv && this.adv.side !== p.side) this.adv.lost = true;
     if (p.who === null && this.hasPeople(p.side)) { const h = nearestPerson(this, p.side, p.i); if (h) assign(this, h, p.i); }
     for (const h of this.people.values()) if (h.side !== p.side && h.aim === 2 && h.auto <= 0) { const q = this.p[h.idx]; if (q && hyp(q.x - p.x, q.z - p.z) > 15) { h.auto = 1.5; const i = bestFree(this, h); if (i >= 0) assign(this, h, i); } }
@@ -139,6 +143,7 @@ export class Match {
     this.pathAge += dt; if (this.n % 6 === 0) { this.path = predict(b, this.path, this.wet); this.pathAge = 0; this.etas(); }
     if (this.n % 12 === 0) { this.refLines(); if (this.phase !== 'half' && this.phase !== 'full') plan(this, 0); } else if (this.n % 12 === 6 && this.phase !== 'half' && this.phase !== 'full') plan(this, 1);
     b.kt += dt; this.lastKick.t += dt; if (this.shot) { this.shot.t += dt; if (this.shot.t > 3) this.shot = null; }
+    for (let s = 0; s < 2; s++) if (this.help[s] > 0) this.help[s] -= dt;
     for (const p of this.p) { tickAct(p, dt); if (p.call > 0) p.call -= dt; p.face = undefined; }
     switch (this.phase) {
       case 'play': this.live(dt); break;

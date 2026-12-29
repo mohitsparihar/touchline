@@ -19,31 +19,36 @@ const threat = (m, side, x, z) => { const d = m.dir(side); return 0.85 * (x * d 
 export function plan(m, side) {
   const b = m.ball, d = m.dir(side), T = m.team(side), lv = m.lv(side), st = STYLES[m.sides[side].style], F = FORMATIONS[m.sides[side].form];
   const own = m.owner >= 0 ? m.p[m.owner] : null, hasIt = own ? own.side === side : (b.to >= 0 ? m.p[b.to].side === side : m.last === side), rb = b.x * d, line = m.lines[side];
-  const c = clamp(rb * 0.62 + (hasIt ? 14 : -9) + st.line, -32, 34), spread = hasIt ? 31 : 21, wide = hasIt ? 0.92 : 0.66, pull = hasIt ? 0.12 : 0.34;
+  const c = clamp(rb * 0.62 + (hasIt ? 14 : -9) + st.line, -32, 34), spread = hasIt ? 37 : 26, wide = hasIt ? 1 : 0.8, pull = hasIt ? 0.04 : 0.2;
   const wingBall = hasIt && rb > 26 && Math.abs(b.z) > 13;
   // Chasers: quickest first. People count, so a CPU teammate does not run into them.
   const q = T.filter((p) => !p.off && p.slot).sort((a, e) => a.eta - e.eta);
-  m.chase[side] = q[0] ? q[0].i : -1; m.cover[side] = q[1] ? q[1].i : -1;
+  m.chase[side] = q[0] ? q[0].i : -1; m.cover[side] = q[1] ? q[1].i : -1; m.press[side] = (q.find((p) => p.who === null) || { i: -1 }).i;
+  // One teammate always offers a short pass. He keeps the job while he is still the handy one.
+  let sup = null, sd = 99; if (own && hasIt && own.slot) for (const p of T) { if (p === own || p.off || !p.slot || p.who !== null || p.runT > 0) continue; const D = hyp(p.x - own.x, p.z - own.z) - (m.sup[side] === p.i ? 5 : 0); if (D < sd) { sd = D; sup = p; } } m.sup[side] = sup ? sup.i : -1;
   const taken = new Set();
   for (const p of T) {
     if (p.off || !p.slot) continue; const f = F[p.slot];
     let x = c + f[1] * spread + (f[1] > 0.2 && !hasIt ? -3 : 0), z = clamp(f[2] * HW * wide * d + b.z * pull, -HW + 1.5, HW - 1.5), fast = false;
     x = clamp(x, -HL + 5, HL - 6);
-    if (hasIt) {
+    if (p === sup) {
+      let bs = -99, bx = p.x, bz = p.z; for (let k = 0; k < 10; k++) { const a = k * 0.628, ex = own.x + Math.cos(a) * 10.5, ez = own.z + Math.sin(a) * 10.5; if (Math.abs(ex) > HL - 3 || Math.abs(ez) > HW - 2) continue; const s = Math.min(openAt(m, side, ex, ez), 7) * 0.13 - Math.min(2, lane(m, own, ex, ez)) * 0.8 + Math.cos(a) * d * 0.12 - hyp(ex - p.x, ez - p.z) * 0.07 - (m.rules === 0 && ex * d > Math.max(line, rb, 0) ? 1 : 0); if (s > bs) { bs = s; bx = ex; bz = ez; } }
+      x = bx * d; z = bz;
+    } else if (hasIt) {
       if (p.runT > 0) { x = Math.min(HL - 5, p.x * d + 14); z = p.runZ; fast = true; }
       else {
         if (wingBall && f[1] > -0.2) { const n = p.slot % 3; x = f[1] > 0.05 ? HL - 7 - n * 2.5 : HL - 19; z = f[1] > 0.05 ? -Math.sign(b.z) * (n * 3.2 - 2.5) : z * 0.5; fast = true; }
         // Shuffle to somewhere the ball could actually reach.
         let bx = x, bz = z, bs = -9; for (let k = 0; k < 5; k++) { const ex = x + (k ? (m.rnd() - 0.5) * 11 : 0), ez = clamp(z + (k ? (m.rnd() - 0.5) * 11 : 0), -HW + 1, HW - 1), s = Math.min(openAt(m, side, ex * d, ez), 9) * 0.12 - (own ? lane(m, own, ex * d, ez) * 0.5 : 0) - hyp(ex - x, ez - z) * 0.035 - hyp(ex * d - p.x, ez - p.z) * 0.02; if (s > bs) { bs = s; bx = ex; bz = ez; } } x = bx; z = bz;
         if (m.rules === 0) x = Math.min(x, Math.max(line - 0.8, rb - 0.5, 0));
-        if (own && own !== p && f[1] > -0.2 && p.x * d > line - 9 && p.x * d < line + 0.3 && rb < line + 2 && rb > line - 34 && m.rnd() < lv.run * 0.3) { p.runT = 1.9; p.runZ = clamp(p.z * 0.75 + (m.rnd() - 0.5) * 10, -HW + 3, HW - 3); }
+        if (own && own !== p && f[1] > -0.2 && p.x * d > line - 9 && p.x * d < line + 0.3 && rb < line + 2 && rb > line - 34 && m.runs(side) < 2 && m.rnd() < lv.run * 0.3) { p.runT = 1.9; p.runZ = clamp(p.z * 0.75 + (m.rnd() - 0.5) * 10, -HW + 3, HW - 3); }
       }
     } else if (f[1] < 0.25 && lv.mark > 0) {
       let mk = null, md = 11; for (const o of m.team(1 - side)) { if (o.off || !o.slot || taken.has(o.i) || o === own) continue; const D = hyp(o.x * d - x, o.z - z) - (o.x * d < x ? 2 : 0); if (D < md) { md = D; mk = o; } }
       if (mk) { taken.add(mk.i); const gx = -HL - mk.x * d, gz = -mk.z, L = hyp(gx, gz) || 1, w = lv.mark * (p.x * d < -22 || f[1] < -0.5 ? 0.75 : 0.35), k = clamp(L * 0.09, 0.9, 3.2); x += (mk.x * d + gx / L * k - x) * w; z += (mk.z + gz / L * k - z) * w; }
       if (f[1] < -0.5) x = Math.max(x, Math.min(m.dline[side], rb - 1)); // hold the line together
     }
-    p.tx = x * d; p.tz = z; p.rush = fast || hyp(p.tx - p.x, p.tz - p.z) > (hasIt ? 9 : 10);
+    p.tx = x * d; p.tz = z; p.rush = fast || hyp(p.tx - p.x, p.tz - p.z) > (p === sup ? 6 : hasIt ? 13 : 14);
   }
 }
 
@@ -63,17 +68,19 @@ export function think(m, p, dt) {
   } else if (own.side !== p.side) {
     const D = hyp(own.x - p.x, own.z - p.z), gx = -d * HL - own.x, gz = -own.z, L = hyp(gx, gz) || 1, zone = L < 34;
     const pressDist = 24 * lv.press * STYLES[m.sides[p.side].style].press;
-    if (m.chase[p.side] === p.i && !m.held && (D < pressDist || zone)) {
-      const gap = D < 3.5 && lv.press < 0.6 ? 1.7 : 0.35, k = clamp(D * 0.1, 0, 0.8);
+    // Beside people, CPU players hold the carrier up and leave the winning of it to them, unless called or close to goal.
+    const help = m.help[p.side] > 0, soft = !help && L > 17 && m.hasPeople(p.side);
+    if ((help ? m.press[p.side] : m.chase[p.side]) === p.i && !m.held && (D < pressDist || zone || help)) {
+      const gap = soft ? 2.8 : D < 3.5 && lv.press < 0.6 ? 1.7 : 0.35, k = clamp(D * 0.1, 0, 0.8);
       steer(p, own.x + own.vx * k + gx / L * gap, own.z + own.vz * k + gz / L * gap, D > 2 && lv.effort > 0.85 || D > 7, lv.effort);
       const bd = hyp(b.x - p.x, b.z - p.z), front = Math.cos(wrap(Math.atan2(p.z - own.z, p.x - own.x) - own.f)) > -0.35;
-      if (bd < 1.35 && p.tcd <= 0 && front && m.rnd() < lv.tackle * dt * 1.6) tackle(m, p);
-      else if (bd < 2.3 && bd > 1.2 && p.tcd <= 0 && front && p.yel === 0 && !m.inBox(p.side, b.x, b.z) && m.rnd() < lv.tackle * dt * 0.3) slide(m, p, 0, 0);
+      if (bd < 1.35 && p.tcd <= 0 && front && m.rnd() < lv.tackle * dt * (soft ? 0.4 : 1.6)) tackle(m, p);
+      else if (!soft && bd < 2.3 && bd > 1.2 && p.tcd <= 0 && front && p.yel === 0 && !m.inBox(p.side, b.x, b.z) && m.rnd() < lv.tackle * dt * 0.3) slide(m, p, 0, 0);
       return;
     }
     if (m.cover[p.side] === p.i && zone && lv.press > 0.6) { steer(p, own.x + gx / L * Math.min(5, L * 0.35), own.z + gz / L * Math.min(5, L * 0.35), D > 6, lv.effort); return; }
   }
-  steer(p, p.tx, p.tz, p.rush, p.rush ? lv.effort : (own && own.side !== p.side ? 0.66 : 0.9) * lv.effort);
+  steer(p, p.tx, p.tz, p.rush, p.rush ? lv.effort : (own ? own.side !== p.side ? 0.66 : m.sup[p.side] === p.i ? 0.9 : 0.72 : 0.8) * lv.effort);
   if (hyp(p.tx - p.x, p.tz - p.z) < 1) p.face = Math.atan2(b.z - p.z, b.x - p.x);
 }
 function airborne(m, p, d, lv) { // decide early what to do with a high ball
@@ -90,7 +97,8 @@ function onBall(m, p, dt, lv, d) {
   let wx = p.held.x, wz = p.held.z;
   if (Math.abs(p.z) > HW - 2.2 && wz * p.z > 0) wz = -Math.sign(p.z) * 0.25; if (p.x * d > HL - 3 && wx * d > 0) wx = -d * 0.1;
   const h = hyp(wx, wz) || 1; p.wx = wx / h * lv.effort; p.wz = wz / h * lv.effort;
-  if (p.dt > 0) return; p.dt = lv.react * (0.7 + m.rnd() * 0.6);
+  const calm = m.slow[p.side] && p.x * d < 5 && openAt(m, p.side, p.x, p.z) > 6; if (calm) { p.wx *= 0.6; p.wz *= 0.6; p.sprint = false; }
+  if (p.dt > 0) return; p.dt = (lv.react + (calm ? 0.35 : 0)) * (0.7 + m.rnd() * 0.6);
   const G = hyp(d * HL - p.x, p.z), n = () => m.rnd.gauss() * lv.noise;
   const close = openAt(m, p.side, p.x, p.z), own = hyp(-d * HL - p.x, p.z);
   let best = null, bu = -9; const take = (u, k) => { u += n(); if (u > bu) { bu = u; best = k; } };
