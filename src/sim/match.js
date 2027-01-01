@@ -72,7 +72,7 @@ export class Match {
     const h = p.who !== null ? this.people.get(p.who) : null; if (h && !mate && type === 'shoot') h.auto = 1;
     if (h && !mate && type !== 'shoot') { let q = null; for (const t of this.team(p.side)) if (t !== p && !t.off && t.slot && t.who === null && (!q || t.eta < q.eta)) q = t; if (q && q.eta < 4) { this.ball.to = q.i; mate = q; } }
     // Pass and go: having given it, he sets off for the return.
-    if (mate && p.slot && !was && type !== 'long' && p.x * this.dir(p.side) > -15 && this.runs(p.side) < 2 && this.rnd() < this.lv(p.side).run * 0.45) { p.runT = 1.5; p.runZ = clamp(p.z + Math.sign(p.z - mate.z || 1) * 3, -HW + 3, HW - 3); }
+    if (mate && p.slot && !was && (!h || mate.who === null) && type !== 'long' && p.x * this.dir(p.side) > -15 && this.runs(p.side) < 2 && this.rnd() < this.lv(p.side).run * 0.45) { p.runT = 1.5; p.runZ = clamp(p.z + Math.sign(p.z - mate.z || 1) * 3, -HW + 3, HW - 3); }
     if (h && mate && mate.who === null && mate.slot) assign(this, h, mate.i); else if (h && !p.slot) { const i = bestFree(this, h); if (i >= 0) assign(this, h, i); }
   }
   gained(p) {
@@ -144,7 +144,7 @@ export class Match {
     if (this.n % 12 === 0) { this.refLines(); if (this.phase !== 'half' && this.phase !== 'full') plan(this, 0); } else if (this.n % 12 === 6 && this.phase !== 'half' && this.phase !== 'full') plan(this, 1);
     b.kt += dt; this.lastKick.t += dt; if (this.shot) { this.shot.t += dt; if (this.shot.t > 3) this.shot = null; }
     for (let s = 0; s < 2; s++) if (this.help[s] > 0) this.help[s] -= dt;
-    for (const p of this.p) { tickAct(p, dt); if (p.call > 0) p.call -= dt; p.face = undefined; }
+    for (const p of this.p) { tickAct(p, dt); if (p.call > 0) p.call -= dt; if (p.runT > 0) p.runT -= dt; p.face = undefined; }
     switch (this.phase) {
       case 'play': this.live(dt); break;
       case 'set': this.ready(dt); break;

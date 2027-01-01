@@ -54,7 +54,7 @@ export function plan(m, side) {
 
 export function think(m, p, dt) {
   const b = m.ball, own = m.owner >= 0 ? m.p[m.owner] : null, lv = m.lv(p.side), d = m.dir(p.side);
-  p.brace = false; if (p.runT > 0) p.runT -= dt;
+  p.brace = false;
   if (busy(p)) { return; }
   if (own === p) return onBall(m, p, dt, lv, d);
   p.held = null;
